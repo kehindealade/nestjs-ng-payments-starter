@@ -13,7 +13,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand"
   },
   "dependencies": {
-    "@kehindealade/nestjs-ng-payments": "file:vendor/kehindealade-nestjs-ng-payments-0.1.0.tgz",
+    "@kehindealade/nestjs-ng-payments": "^0.1.0",
     "@nestjs/common": "^11.2.10",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.2.10",
