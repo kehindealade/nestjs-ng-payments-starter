@@ -64,7 +64,7 @@ describe('Payments Starter (e2e)', () => {
     expect(created.body).toMatchObject({ email: 'buyer@example.com', amount: '5600.50', status: 'PENDING_PAYMENT' });
     const { id, reference } = created.body;
 
-    await webhook({ event: 'charge.success', data: { id: 1, reference } }).expect(200);
+    await webhook({ event: 'charge.success', data: { id: 2, reference } }).expect(503);
     expect((await request(app.getHttpServer()).get(`/orders/${id}`)).body.status).toBe('PENDING_PAYMENT');
 
     fakes.paystack.completePayment(reference);
@@ -115,6 +115,14 @@ describe('Payments Starter (e2e)', () => {
     fakes.flutterwave.failNext('transfer', 'TIMEOUT');
     const unknown = await request(app.getHttpServer()).post('/payouts').send(payout).expect(201);
     expect(unknown.body).toMatchObject({ status: 'PENDING', note: expect.stringContaining('refresh') });
+    fakes.flutterwave.failNext('transfer', 'PROVIDER_UNAVAILABLE');
+    const outage = await request(app.getHttpServer()).post('/payouts').send(payout).expect(201);
+    expect(outage.body).toMatchObject({ status: 'PENDING', note: expect.stringContaining('refresh') });
+
+    fakes.flutterwave.failNext('transfer', 'REQUEST_REJECTED');
+    const rejected = await request(app.getHttpServer()).post('/payouts').send(payout).expect(201);
+    expect(rejected.body.status).toBe('FAILED');
+
     const refreshed = await request(app.getHttpServer()).post(`/payouts/${unknown.body.id}/refresh`).expect(201);
     expect(refreshed.body.status).toBe('PENDING');
   });

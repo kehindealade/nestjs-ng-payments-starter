@@ -48,8 +48,9 @@ export class PayoutsService {
       return this.apply(payout.reference, transfer);
     } catch (error) {
       if (!(error instanceof PaymentsError)) throw error;
-      payout.note = error.code === 'TIMEOUT' ? 'Outcome unknown, refresh this payout later' : error.message;
-      if (error.code !== 'TIMEOUT') payout.status = PayoutStatus.FAILED;
+      const unknown = ['TIMEOUT', 'PROVIDER_UNAVAILABLE'].includes(error.code);
+      payout.note = unknown ? 'Outcome unknown, refresh this payout later' : error.message;
+      if (!unknown) payout.status = PayoutStatus.FAILED;
       return this.payouts.save(payout);
     }
   }
@@ -68,9 +69,7 @@ export class PayoutsService {
 
   @OnPaymentEvent('transfer.succeeded', 'transfer.failed', 'transfer.reversed')
   async transferUpdated(event: PaymentEvent) {
-    if (!event.reference) return;
-    const transfer = await this.payments.getTransfer(event.reference, event.provider);
-    if (transfer) await this.apply(event.reference, transfer);
+    if (event.reference && event.transfer) await this.apply(event.reference, event.transfer);
   }
 
   private async apply(reference: string, transfer: Transfer) {
@@ -78,6 +77,7 @@ export class PayoutsService {
       const payout = await manager.findOne(Payout, { where: { reference }, lock: { mode: 'pessimistic_write' } });
       if (!payout) throw new NotFoundException('Payout not found');
       if (payout.status === PayoutStatus.REVERSED) return payout;
+      if (transfer.status === 'PENDING' && payout.status !== PayoutStatus.PENDING) return payout;
       payout.status = PayoutStatus[transfer.status];
       payout.providerReference = transfer.providerReference;
       payout.note = null;
