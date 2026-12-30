@@ -58,5 +58,4 @@ npm run test:e2e
 
 ## Notes
 
-* The package is installed from `vendor/` until it is published to npm; then switch to `"@kehindealade/nestjs-ng-payments": "^0.1.0"`.
 * There is no auth on these routes. Add your own before going live.
